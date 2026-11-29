@@ -7,3 +7,17 @@
 "Run cleanup" = "Run cleanup";
 "Action" = "Action";
 "Toggle cleanup task" = "Toggle cleanup task";
+"App caches" = "App caches";
+"User logs" = "User logs";
+"Trash" = "Trash";
+"Browser caches" = "Browser caches";
+"Browser history" = "Browser history";
+"Browser cookies" = "Browser cookies";
+"Internet cache (flushdns)" = "Internet cache (flushdns)";
+"Quick Look thumbnails" = "Quick Look thumbnails";
+"Free up memory" = "Free up memory";
+"Xcode DerivedData" = "Xcode DerivedData";
+"Unavailable simulators" = "Unavailable simulators";
+"Homebrew cleanup" = "Homebrew cleanup";
+"npm cache" = "npm cache";
+"Choose what this widget cleans." = "Choose what this widget cleans.";

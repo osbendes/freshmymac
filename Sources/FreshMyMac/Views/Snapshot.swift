@@ -35,7 +35,7 @@ enum Snapshot {
         let host = NSHostingView(rootView: MenuBarView()
             .environment(AppState.shared)
             .tint(Theme.acc)
-            .fontDesign(.rounded))
+            .font(Theme.sans(13)))
         host.frame.size = host.fittingSize
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host

@@ -87,9 +87,11 @@ Sources/FreshMyMac/
 ├── Core/                    Cleanup logic, independent of the UI
 │   ├── TaskCatalog.swift    All Smart Cleanup tasks; add new ones here
 │   ├── CleanupEngine.swift  Scanning and deleting
+│   ├── FileTree.swift       Fast size measurement and single-pass deletion (fts)
 │   └── …                    Large files, leftovers, launch items, shell, system info
 ├── Shared/                  Compiled into both the app and the widget
 │   ├── Localization.swift   L("Türkçe", "English") helper
+│   ├── Mekit.swift          Mekit Lab colors, fonts and the app mark
 │   └── WidgetStatus.swift   Files shared with the widget
 ├── ViewModel/               App state, settings, scheduler
 └── Views/                   SwiftUI screens and the design system (Theme.swift)
@@ -139,4 +141,6 @@ swift scripts/make_promo.swift build/shots docs/images build/stories
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The bundled Geist and Geist Mono fonts are licensed under the [SIL Open Font License 1.1](Resources/Fonts/LICENSE-OFL.txt).
+
+FreshMyMac by Mekit Lab

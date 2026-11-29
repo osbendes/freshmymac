@@ -26,7 +26,7 @@ struct OverviewView: View {
         let cleanable = min(cleanable, disk.used)
         return [
             Slice(id: L("Kullanılan", "Used"), bytes: disk.used - cleanable, color: Theme.mute.opacity(0.45)),
-            Slice(id: L("Temizlenebilir", "Cleanable"), bytes: cleanable, color: Theme.acc, minimumShare: cleanable > 0 ? 0.015 : 0),
+            Slice(id: L("Temizlenebilir", "Cleanable"), bytes: cleanable, color: Theme.clay, minimumShare: cleanable > 0 ? 0.015 : 0),
             Slice(id: L("Boş", "Free"), bytes: disk.available, color: Theme.line),
         ]
     }
@@ -74,7 +74,7 @@ struct OverviewView: View {
             Chart(slices) { slice in
                 SectorMark(angle: .value("Boyut", chartValue(slice)), innerRadius: .ratio(0.82), angularInset: 1.5)
                     .foregroundStyle(slice.color)
-                    .cornerRadius(6)
+                    .cornerRadius(Mekit.radiusSmall)
             }
             .chartBackground { _ in
                 VStack(spacing: 2) {
@@ -92,7 +92,7 @@ struct OverviewView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 5) {
                             Circle().fill(slice.color).frame(width: 8, height: 8)
-                            Text(slice.id).font(.system(size: 11)).foregroundStyle(Theme.mute).lineLimit(1)
+                            Text(slice.id).font(Theme.sans(11)).foregroundStyle(Theme.mute).lineLimit(1)
                         }
                         Text(Format.bytes(slice.bytes)).font(Theme.mono(12))
                     }
@@ -100,7 +100,7 @@ struct OverviewView: View {
                 }
             }
             .padding(12)
-            .background(Theme.content, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.content, in: RoundedRectangle(cornerRadius: Mekit.radiusMedium))
         }
         .card(padding: 20)
     }
@@ -114,9 +114,9 @@ struct OverviewView: View {
                     HStack(spacing: 12) {
                         Plate(icon: category.icon, color: category.plate)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(category.title).font(.system(size: 14, weight: .medium))
+                            Text(category.title).font(Theme.sans(14, .medium))
                             Text(state.cleaner.tasks(in: category).map { $0.shortTitle }.joined(separator: ", "))
-                                .font(.system(size: 12))
+                                .font(Theme.sans(12))
                                 .foregroundStyle(Theme.mute)
                                 .lineLimit(1)
                             ShareBar(share: share(of: category))
@@ -130,7 +130,7 @@ struct OverviewView: View {
                             Text(Format.bytes(bytes(of: category)))
                                 .font(Theme.mono(12))
                                 .padding(.horizontal, 10).padding(.vertical, 4)
-                                .overlay(Capsule().strokeBorder(Theme.line))
+                                .overlay(RoundedRectangle(cornerRadius: Mekit.radiusSmall).strokeBorder(Theme.line))
                         }
                     }
                     .padding(.vertical, 9)
@@ -155,9 +155,9 @@ struct OverviewView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Circle().fill(Theme.acc).frame(width: 7, height: 7)
+                    Circle().fill(Theme.clay).frame(width: 7, height: 7)
                     Text(state.cleaner.isScanning ? L("Taranıyor…", "Scanning…") : L("\(Format.bytes(cleanable)) temizlenebilir alan bulundu.", "Found \(Format.bytes(cleanable)) of cleanable space."))
-                        .font(.system(size: 13))
+                        .font(Theme.sans(13))
                         .foregroundStyle(Theme.mute)
                 }
                 HStack(spacing: 10) {
@@ -204,7 +204,7 @@ struct OverviewView: View {
                     "Runs the One-Click Clean preset from Settings (same as the widget)"))
             Text(L("\(state.presetTasks.count) görev · ≈ \(Format.bytes(state.presetBytes))",
                    "\(state.presetTasks.count) tasks · ≈ \(Format.bytes(state.presetBytes))"))
-                .font(.system(size: 11))
+                .font(Theme.sans(11))
                 .foregroundStyle(Theme.mute)
                 .monospacedDigit()
         }
@@ -231,7 +231,7 @@ struct TrailingIcon: LabelStyle {
     }
 }
 
-/// Kategori satırındaki ince pay çubuğu (sarı yalnızca dolgu olarak).
+/// Kategori satırındaki ince pay çubuğu (bilgi olduğu için ikincil vurgu: kil).
 private struct ShareBar: View {
     let share: Double
 
@@ -240,7 +240,7 @@ private struct ShareBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.line)
                 if share > 0 {
-                    Capsule().fill(Theme.acc).frame(width: max(4, geo.size.width * share))
+                    Capsule().fill(Theme.clay).frame(width: max(4, geo.size.width * share))
                 }
             }
         }

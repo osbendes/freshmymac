@@ -47,7 +47,7 @@ struct LeftoversView: View {
                         .card(padding: 18)
 
                         Text(L("Aynı geliştiricinin kurulu bir uygulaması varsa o geliştiriciye ait öğeler güvenlik için listelenmez. Taşımadan önce listeyi gözden geçirin.", "For safety, items from a developer that still has an installed app are not listed. Review the list before moving anything."))
-                            .font(.system(size: 12))
+                            .font(Theme.sans(12))
                             .foregroundStyle(Theme.mute)
                             .padding(.horizontal, 4)
                     }
@@ -75,10 +75,10 @@ struct LeftoversView: View {
                 Toggle(isOn: .membership(group.id, in: selection)) {}
                     .toggleStyle(.check)
                     .accessibilityLabel(group.id)
-                Plate(icon: "shippingbox", color: Theme.peach)
+                Plate(icon: "shippingbox")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(group.id).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                    Text(L("\(group.files.count) öğe", "\(group.files.count) items")).font(.system(size: 11)).foregroundStyle(Theme.mute)
+                    Text(group.id).font(Theme.sans(13, .medium)).lineLimit(1)
+                    Text(L("\(group.files.count) öğe", "\(group.files.count) items")).font(Theme.sans(11)).foregroundStyle(Theme.mute)
                 }
                 Spacer(minLength: 8)
                 Text(Format.bytes(group.totalSize)).font(Theme.mono(13))
@@ -86,7 +86,7 @@ struct LeftoversView: View {
                     expanded.formSymmetricDifference([group.id])
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(Theme.sans(11, .bold))
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .foregroundStyle(Theme.mute)
                         .frame(width: 20, height: 20)
@@ -105,13 +105,13 @@ struct LeftoversView: View {
                             Spacer()
                             Text(Format.bytes(file.size)).monospacedDigit()
                         }
-                        .font(.system(size: 11))
+                        .font(Theme.sans(11))
                         .foregroundStyle(Theme.mute)
                         .contextMenu { Button(L("Finder'da Göster", "Show in Finder")) { SystemSettings.reveal(file.url) } }
                     }
                 }
                 .padding(10)
-                .background(Theme.content, in: RoundedRectangle(cornerRadius: 10))
+                .background(Theme.content, in: RoundedRectangle(cornerRadius: Mekit.radiusMedium))
                 .padding(.leading, 70)
             }
         }

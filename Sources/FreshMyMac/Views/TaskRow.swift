@@ -14,16 +14,16 @@ struct TaskRow: View {
             Plate(icon: task.icon, color: task.category.plate)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(task.title).font(.system(size: 14, weight: .medium))
+                    Text(task.title).font(Theme.sans(14, .medium))
                     if task.needsPassword {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 10))
+                            .font(Theme.sans(10))
                             .foregroundStyle(Theme.mute)
                             .help(L("Yönetici şifresi gerektirir", "Requires an administrator password"))
                     }
                 }
                 Text(task.subtitle)
-                    .font(.system(size: 12))
+                    .font(Theme.sans(12))
                     .foregroundStyle(Theme.mute)
                     .lineLimit(1)
             }
@@ -52,7 +52,7 @@ struct TaskRow: View {
                 SystemSettings.openFullDiskAccess()
             } label: {
                 Label(L("Erişim yok", "No access"), systemImage: "exclamationmark.lock")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(Theme.sans(12, .semibold))
                     .foregroundStyle(Theme.link)
             }
             .buttonStyle(.plain)

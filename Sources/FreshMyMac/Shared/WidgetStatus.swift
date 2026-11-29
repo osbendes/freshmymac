@@ -23,7 +23,7 @@ enum SharedStore {
 }
 
 /// Uygulamanın widget'a aktardığı özet (yalnızca uygulama yazar).
-struct WidgetStatus: Codable, Sendable {
+struct WidgetStatus: Codable, Sendable, Equatable {
     struct TaskInfo: Codable, Sendable, Identifiable, Hashable {
         let id: String
         let title: String

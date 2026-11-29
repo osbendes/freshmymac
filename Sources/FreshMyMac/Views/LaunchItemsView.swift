@@ -28,7 +28,7 @@ struct LaunchItemsView: View {
                         SelectAllToggle(ids: model.allIDs, selection: $model.selection)
                         Button(L("Sahipsizleri seç", "Select orphans")) { model.selectOrphans() }
                             .buttonStyle(.plain)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(Theme.sans(12, .semibold))
                             .foregroundStyle(Theme.link)
                             .disabled(!model.items.contains(where: \.isOrphaned))
                         Spacer()
@@ -62,7 +62,7 @@ struct LaunchItemsView: View {
                 SelectAllToggle(title: "", ids: items.map(\.id), selection: selection)
                 SectionLabel(scope.title)
                 if scope.requiresAdmin {
-                    Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.mute)
+                    Image(systemName: "lock.fill").font(Theme.sans(10)).foregroundStyle(Theme.mute)
                         .help(L("Kaldırmak yönetici şifresi gerektirir", "Removing requires an administrator password"))
                 }
                 Spacer()
@@ -90,7 +90,7 @@ struct LaunchItemsView: View {
             Toggle(isOn: .membership(item.id, in: selection)) {}
                 .toggleStyle(.check)
                 .accessibilityLabel(item.label)
-            Plate(icon: "bolt", color: item.isOrphaned ? Theme.rose : Theme.sky)
+            Plate(icon: "bolt", foreground: item.isOrphaned ? Theme.onWarn : Theme.fg)
                 .overlay(alignment: .bottomTrailing) {
                     Circle()
                         .fill(item.isLoaded == true ? Theme.onOk : Theme.mute.opacity(0.5))
@@ -101,13 +101,13 @@ struct LaunchItemsView: View {
                 .help(item.isLoaded.map { $0 ? L("Çalışıyor/yüklü", "Running/loaded") : L("Yüklü değil", "Not loaded") } ?? L("Durum bilinmiyor", "Status unknown"))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.label).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    Text(item.label).font(Theme.sans(13, .medium)).lineLimit(1)
                     if item.isOrphaned {
                         Chip(text: L("Program bulunamadı", "Program missing"), background: Theme.warnSoft, foreground: Theme.onWarn)
                     }
                 }
                 Text(item.program ?? item.plist.path(percentEncoded: false))
-                    .font(.system(size: 11))
+                    .font(Theme.sans(11))
                     .foregroundStyle(Theme.mute)
                     .lineLimit(1)
                     .truncationMode(.middle)

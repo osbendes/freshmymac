@@ -11,7 +11,10 @@ cd "$(dirname "$0")/.."
 
 # Kendi kimliğinizle derlemek için: BUNDLE_ID=com.ornek.FreshMyMac ./scripts/build-app.sh
 BUNDLE_ID="${BUNDLE_ID:-com.osbendes.FreshMyMac}"
-VERSION="${VERSION:-0.2.2}"
+VERSION="${VERSION:-0.3.0}"
+# Her derlemede artan derleme numarası: macOS widget tanımlarını (açıklama, ayar paneli) bu numara
+# değişmezse önbellekten gösterir ve değişiklikler görünmez.
+BUILD_NUMBER="$(date +%Y%m%d%H%M)"
 MODE="${1:-}"
 if [[ $MODE == --release ]]; then
     ARCHS=(arm64 x86_64)
@@ -62,6 +65,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$WIDGET/Contents/MacOS
 cp "$BIN" "$APP/Contents/MacOS/FreshMyMac"
 [[ -f Resources/AppIcon.icns ]] || swift scripts/make-icon.swift
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Mekit Lab yazı tipleri (Geist, Geist Mono; SIL OFL 1.1). Uygulama ve widget ayrı süreç olduğu için ikisine de.
+cp -R Resources/Fonts "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -76,7 +81,7 @@ $PLATFORM_KEYS
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>CFBundleURLTypes</key>
@@ -114,6 +119,7 @@ done
 lipo -create "${SLICES[@]}" -output "$WIDGET/Contents/MacOS/FreshMyMacWidget"
 # Sağ tık › "Widget'ı Düzenle" penceresindeki başlıkların çevirileri (anahtarlar İngilizce).
 cp -R Widget/Resources/*.lproj "$WIDGET/Contents/Resources/"
+cp -R Resources/Fonts "$WIDGET/Contents/Resources/"
 
 # Widget'taki seçim kutuları (AppIntent) için Xcode'un ürettiği Metadata.appintents paketi.
 printf '%s\n' "${WIDGET_SOURCES[@]:A}" > "$INTERMEDIATE/sources.txt"
@@ -146,7 +152,7 @@ $PLATFORM_KEYS
     <key>CFBundleExecutable</key><string>FreshMyMacWidget</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSExtension</key>
     <dict>
@@ -157,6 +163,9 @@ $PLATFORM_KEYS
 PLIST
 
 # İç paket önce, dış paket sonra imzalanır.
+# Yerel hata ayıklama sembollerini at (imzadan önce): ana ikili ~3,4 MB → ~1,3 MB. Genel semboller
+# (_NSExtensionMain, AppIntents) korunur.
+strip -x "$APP/Contents/MacOS/FreshMyMac" "$WIDGET/Contents/MacOS/FreshMyMacWidget"
 codesign --force --sign "$SIGN_ID" --timestamp=none --entitlements Widget/FreshMyMacWidget.entitlements "$WIDGET"
 codesign --force --sign "$SIGN_ID" --timestamp=none "$APP"
 codesign --verify --deep --strict "$APP"
@@ -179,7 +188,10 @@ if [[ $MODE == --install ]]; then
     LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
     # Widget'taki freshmymac:// adresleri derleme kopyasını değil kurulu kopyayı açsın.
     "$LSREGISTER" -u "$APP" 2>/dev/null || true
+    # Simge değiştiğinde widget galerisi eski simgeyi önbellekten göstermesin.
+    touch "$DEST"
     "$LSREGISTER" -f "$DEST"
+    killall iconservicesagent 2>/dev/null || true
     pluginkit -a "$DEST/Contents/PlugIns/FreshMyMacWidget.appex"
     # Widget galerisinin yeni imzayı görmesi için widget sunucusunu yeniden başlat (kendiliğinden açılır).
     killall chronod 2>/dev/null || true

@@ -9,12 +9,8 @@ struct MenuBarView: View {
 
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Theme.onAcc)
-                    .frame(width: 22, height: 22)
-                    .background(Theme.acc, in: RoundedRectangle(cornerRadius: 6))
-                Text("FreshMyMac").font(.system(size: 14, weight: .semibold, design: .rounded))
+                AppMark(size: 22)
+                Text("FreshMyMac").font(Theme.sans(14, .semibold))
                 Spacer()
                 if cleaner.isBusy { ProgressView().controlSize(.small) }
             }
@@ -25,12 +21,12 @@ struct MenuBarView: View {
                         SectionLabel("Disk")
                         Spacer()
                         Text(L("\(Format.bytes(disk.available)) boş / \(Format.bytes(disk.total))", "\(Format.bytes(disk.available)) free of \(Format.bytes(disk.total))"))
-                            .font(.system(size: 11)).foregroundStyle(Theme.mute)
+                            .font(Theme.sans(11)).foregroundStyle(Theme.mute)
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Theme.line)
-                            Capsule().fill(Theme.acc)
+                            Capsule().fill(Theme.clay)
                                 .frame(width: geo.size.width * CGFloat(disk.used) / CGFloat(max(disk.total, 1)))
                         }
                     }
@@ -39,16 +35,16 @@ struct MenuBarView: View {
             }
 
             HStack {
-                Text(L("Tek Tık ile temizlenebilir", "Cleanable with One-Click")).font(.system(size: 12))
+                Text(L("Tek Tık ile temizlenebilir", "Cleanable with One-Click")).font(Theme.sans(12))
                 Spacer()
                 Text(Format.bytes(state.presetBytes)).font(Theme.mono(13))
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Mekit.radiusMedium))
+            .overlay(RoundedRectangle(cornerRadius: Mekit.radiusMedium).strokeBorder(Theme.line))
 
             if let message = state.lastActionMessage {
-                Text(message).font(.system(size: 11)).foregroundStyle(Theme.mute)
+                Text(message).font(Theme.sans(11)).foregroundStyle(Theme.mute)
             }
 
             Button {
@@ -80,7 +76,7 @@ struct MenuBarView: View {
                 Button(L("Çıkış", "Quit")) { NSApp.terminate(nil) }
             }
             .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .semibold))
+            .font(Theme.sans(12, .semibold))
             .foregroundStyle(Theme.link)
         }
         .foregroundStyle(Theme.fg)

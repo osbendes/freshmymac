@@ -22,24 +22,8 @@ enum FileUtils {
         try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys, options: [])
     }
 
-    /// Dosyanın ya da klasörün diskte kapladığı toplam alan.
-    static func allocatedSize(of url: URL) -> Int64 {
-        let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey, .isDirectoryKey]
-        guard let values = try? url.resourceValues(forKeys: keys) else { return 0 }
-        guard values.isDirectory == true else { return Int64(values.totalFileAllocatedSize ?? 0) }
-
-        var total: Int64 = 0
-        let enumerator = FileManager.default.enumerator(
-            at: url,
-            includingPropertiesForKeys: Array(keys),
-            options: [],
-            errorHandler: { _, _ in true }
-        )
-        while let file = enumerator?.nextObject() as? URL {
-            total += Int64((try? file.resourceValues(forKeys: keys))?.totalFileAllocatedSize ?? 0)
-        }
-        return total
-    }
+    /// Dosya ya da klasörün diskte kapladığı toplam alan (bkz. `FileTree`).
+    static func allocatedSize(of url: URL) -> Int64 { FileTree.allocatedSize(url) }
 
     /// Öğeleri Çöp Kutusu'na taşır; geri alınabilir.
     static func moveToTrash(_ urls: [URL]) -> CleanupResult {

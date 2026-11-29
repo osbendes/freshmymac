@@ -1,71 +1,61 @@
 import AppKit
 import SwiftUI
 
-/// PhoneDrop ile ortak "Warm Modern Utility" tasarım sistemi: sıcak kâğıt tonları üzerinde güneş sarısı.
+/// Mekit Lab arayüz kuralları: koyu zemin (varsayılan) ya da krem açık tema, tek sarı ana eylem,
+/// kil ikincil vurgu. Değerler `Mekit` (mekitlab-renkler.css) dosyasından gelir; burada hex yazılmaz.
 /// Renkler sistem görünümüne ve uygulamadaki tema seçimine göre açık/koyu değişir.
 enum Theme {
-    static func ns(_ light: Int, _ dark: Int) -> NSColor {
+    static func ns(_ token: Mekit.Token, alpha: CGFloat = 1) -> NSColor {
         NSColor(name: nil) { appearance in
-            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            let hex = token.value(dark: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
             return NSColor(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255,
-                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+                           blue: CGFloat(hex & 255) / 255, alpha: alpha)
         }
     }
 
-    private static func color(_ light: Int, _ dark: Int) -> Color { Color(nsColor: ns(light, dark)) }
+    private static func color(_ token: Mekit.Token, alpha: CGFloat = 1) -> Color { Color(nsColor: ns(token, alpha: alpha)) }
 
-    /// Kenar çubuğu ve pencere zemini.
-    static let bg = color(0xFFFBF0, 0x1F1D18)
-    /// İçerik alanı zemini (kenar çubuğundan bir ton farklı).
-    static let content = color(0xFDF9F5, 0x1F1D18)
-    static let card = color(0xFFFFFF, 0x2A2720)
-    static let fg = color(0x2B2A28, 0xF5F0E1)
-    static let mute = color(0x8A857A, 0x9E988A)
-    static let line = color(0xEFEAE0, 0x38342B)
-    /// Marka sarısı: yalnızca dolgu. Üzerindeki metin `onAcc` rengindedir.
-    static let acc = color(0xFFD230, 0xFFD230)
-    static let onAcc = color(0x2B2A28, 0x2B2A28)
-    static let tint = color(0xFFF4C7, 0x38342B)
-    /// Sarı, kâğıt üzerinde metin olarak okunmaz; bağlantılar orada koyu tonunu kullanır.
-    static let link = color(0x735C00, 0xFFD230)
-    static let okSoft = color(0xCDEFE0, 0x24402F)
-    static let onOk = color(0x1F6B4A, 0x7CCFA8)
-    static let warnSoft = color(0xFFE1DC, 0x45291F)
-    static let onWarn = color(0xA3402F, 0xF2877B)
+    /// Kenar çubuğu ve pencere zemini (--bg).
+    static let bg = color(Mekit.bg)
+    /// İçerik alanı zemini.
+    static let content = color(Mekit.bg)
+    /// Kart ve panel (--surface).
+    static let card = color(Mekit.surface)
+    static let fg = color(Mekit.text)
+    static let mute = color(Mekit.muted)
+    static let dim = color(Mekit.dim)
+    static let line = color(Mekit.line)
+    /// Spark sarısı: yalnızca ana eylem dolgusu ve seçim işareti. Üzerindeki metin `onAcc` rengindedir.
+    static let acc = color(Mekit.spark)
+    static let onAcc = color(Mekit.onSpark)
+    /// Sarının metin hâli (açık temada koyu altın).
+    static let sparkText = color(Mekit.sparkText)
+    /// Kil: ikincil vurgu dolgusu (ilerleme, pay çubukları).
+    static let clay = color(Mekit.clay)
+    /// Bağlantılar ve ikincil düğme metni (kil metni).
+    static let link = color(Mekit.clayText)
+    /// İkincil düğme, seçici izi ve etiket zemini.
+    static let tint = color(Mekit.line)
+    static let focus = color(Mekit.focusRing)
+    /// Durumlar ayrı renk getirmez: olumlu durum sarı metin, uyarı kil metnidir.
+    static let okSoft = color(Mekit.spark, alpha: 0.14)
+    static let onOk = color(Mekit.sparkText)
+    static let warnSoft = color(Mekit.clay, alpha: 0.14)
+    static let onWarn = color(Mekit.clayText)
+    /// Simge ve dosya türü plakası (kart içinde zemin tonu).
+    static let plate = color(Mekit.bg)
 
-    // Pastel aksanlar: kategori ve dosya türü plakaları (iki temada da aynı, üzerinde koyu metin).
-    static let sky = color(0xCFE6F7, 0xCFE6F7)
-    static let lavender = color(0xE1DAF7, 0xE1DAF7)
-    static let peach = color(0xFFD9C7, 0xFFD9C7)
-    static let mint = color(0xCDEFE0, 0xCDEFE0)
-    static let rose = color(0xF9D5DF, 0xF9D5DF)
+    /// Dosya türü plakası; türler renkle değil, üzerindeki uzantıyla ayrılır.
+    static func typeColor(_ name: String) -> Color { plate }
 
-    /// Dosya adından, türüne göre pastel renk.
-    static func typeColor(_ name: String) -> Color {
-        switch (name as NSString).pathExtension.lowercased() {
-        case "jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "dng", "raw", "bmp", "svg", "psd", "tiff": sky
-        case "mp4", "mov", "mkv", "avi", "webm", "3gp", "m4v": rose
-        case "mp3", "wav", "m4a", "flac", "ogg", "aac", "opus": peach
-        case "zip", "rar", "7z", "tar", "gz", "apk", "dmg", "iso", "pkg", "xip": lavender
-        default: mint
-        }
-    }
+    static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { Mekit.sans(size, weight) }
 
-    /// Sayılar için eşit genişlikli rakamlar.
-    static func mono(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
-    }
+    /// Etiket, dosya boyutu, zaman: Geist Mono.
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { Mekit.mono(size, weight) }
 }
 
 extension TaskCategory {
-    var plate: Color {
-        switch self {
-        case .system: Theme.sky
-        case .privacy: Theme.lavender
-        case .performance: Theme.peach
-        case .developer: Theme.mint
-        }
-    }
+    var plate: Color { Theme.plate }
 }
 
 // MARK: - Tema seçimi
@@ -95,13 +85,13 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 
     @MainActor static func applyStored() {
-        (AppearanceMode(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system).apply()
+        (AppearanceMode(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .dark).apply()
     }
 }
 
 // MARK: - Bileşenler
 
-/// Hap biçimli buton: ekrandaki tek ana eylem için sarı, diğerleri için yumuşak ton.
+/// Düğme: ekrandaki tek ana eylem sarı dolgu + koyu yazı; diğerleri kil metinli ikincil düğme.
 struct PillButton: ButtonStyle {
     var primary = false
     var large = false
@@ -110,17 +100,18 @@ struct PillButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Mekit.radiusMedium)
         configuration.label
-            .font(.system(size: large ? 13 : 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(primary && enabled ? Theme.onAcc : (enabled ? Theme.fg : Theme.mute))
+            .font(Theme.sans(large ? 13 : 12, .semibold))
+            .foregroundStyle(primary && enabled ? Theme.onAcc : (enabled ? Theme.link : Theme.mute))
             .lineLimit(1).fixedSize()
             .frame(maxWidth: fill ? .infinity : nil)
             .padding(.horizontal, large ? 16 : 12).padding(.vertical, large ? 8 : 6)
             // Pasif ana düğme saydam sarı yerine nötr tonla çizilir (koyu temada zeytin rengine dönmesin).
-            .background(primary && enabled ? Theme.acc : Theme.tint, in: Capsule())
+            .background(primary && enabled ? Theme.acc : Theme.card, in: shape)
+            .overlay(shape.strokeBorder(primary && enabled ? Color.clear : Theme.line))
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.7)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .contentShape(Capsule())
+            .contentShape(shape)
     }
 }
 
@@ -129,7 +120,7 @@ extension ButtonStyle where Self == PillButton {
     static var pillPrimary: PillButton { PillButton(primary: true) }
 }
 
-/// Seçili olunca sarı dolgulu yuvarlatılmış kare onay kutusu; kısmi seçimde çizgi gösterir.
+/// Seçili olunca sarı dolgulu onay kutusu; kısmi seçimde çizgi gösterir.
 struct CheckStyle: ToggleStyle {
     @Environment(\.isEnabled) private var enabled
 
@@ -137,9 +128,10 @@ struct CheckStyle: ToggleStyle {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 8) {
                 let on = configuration.isOn || configuration.isMixed
-                RoundedRectangle(cornerRadius: 5)
+                let shape = RoundedRectangle(cornerRadius: Mekit.radiusSmall)
+                shape
                     .fill(on ? Theme.acc : Color.clear)
-                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(on ? Color.clear : Theme.mute.opacity(0.6), lineWidth: 1.5))
+                    .overlay(shape.strokeBorder(on ? Color.clear : Theme.dim, lineWidth: 1.5))
                     .overlay {
                         if on {
                             Image(systemName: configuration.isMixed ? "minus" : "checkmark")
@@ -147,9 +139,9 @@ struct CheckStyle: ToggleStyle {
                                 .foregroundStyle(Theme.onAcc)
                         }
                     }
-                    .frame(width: 18, height: 18)
+                    .frame(width: 16, height: 16)
                 configuration.label
-                    .font(.system(size: 13))
+                    .font(Theme.sans(13))
                     .foregroundStyle(Theme.fg)
             }
             .contentShape(Rectangle())
@@ -173,9 +165,9 @@ struct SwitchStyle: ToggleStyle {
             Spacer(minLength: 8)
             Capsule()
                 .fill(configuration.isOn ? Theme.acc : Theme.line)
-                .frame(width: 34, height: 20)
+                .frame(width: 36, height: 20)
                 .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                    Circle().fill(.white).shadow(color: .black.opacity(0.15), radius: 1, y: 1).padding(2)
+                    Circle().fill(configuration.isOn ? Theme.onAcc : Theme.mute).padding(4)
                 }
                 .animation(.easeOut(duration: 0.15), value: configuration.isOn)
                 .onTapGesture { configuration.isOn.toggle() }
@@ -188,72 +180,75 @@ extension ToggleStyle where Self == SwitchStyle {
     static var yellowSwitch: SwitchStyle { SwitchStyle() }
 }
 
-/// Pastel zeminli küçük yuvarlak kare: içinde ikon ya da kısa etiket.
+/// Zemin tonunda, ince kenarlı küçük kare: içinde ikon ya da kısa etiket (ör. dosya uzantısı).
 struct Plate<Content: View>: View {
-    var color: Color
+    var color: Color = Theme.plate
     var size: CGFloat = 28
+    var foreground: Color = Theme.fg
     @ViewBuilder var content: Content
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size >= 40 ? Mekit.radiusMedium : Mekit.radiusSmall)
         content
-            .foregroundStyle(Theme.onAcc)
+            .foregroundStyle(foreground)
             .frame(width: size, height: size)
-            .background(color, in: RoundedRectangle(cornerRadius: size * 0.29))
+            .background(color, in: shape)
+            .overlay(shape.strokeBorder(Theme.line))
     }
 }
 
 extension Plate where Content == AnyView {
-    init(icon: String, color: Color, size: CGFloat = 28) {
-        self.init(color: color, size: size) {
+    init(icon: String, color: Color = Theme.plate, size: CGFloat = 28, foreground: Color = Theme.fg) {
+        self.init(color: color, size: size, foreground: foreground) {
             AnyView(Image(systemName: icon).font(.system(size: size * 0.46, weight: .medium)))
         }
     }
 
     /// Dosya uzantısını gösteren plaka.
     init(fileName: String, size: CGFloat = 28) {
-        self.init(color: Theme.typeColor(fileName), size: size) {
+        self.init(color: Theme.typeColor(fileName), size: size, foreground: Theme.mute) {
             AnyView(Text(verbatim: String((fileName as NSString).pathExtension.uppercased().prefix(4)))
-                .font(.system(size: 8, weight: .bold, design: .rounded)))
+                .font(Theme.mono(8, .medium)))
         }
     }
 }
 
-/// BÜYÜK HARFLİ, harf aralıklı bölüm başlığı.
+/// Bölüm başlığı: küçük Geist Mono, ikincil metin rengi.
 struct SectionLabel: View {
     let text: String
 
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text.uppercased(with: L10n.locale))
-            .font(.system(size: 11, weight: .bold, design: .rounded))
-            .tracking(0.9)
+        Text(text)
+            .font(Theme.mono(12, .medium))
+            .tracking(0.48) // label: 12px, 500, 0.04em
             .foregroundStyle(Theme.mute)
     }
 }
 
-/// Küçük kapsül etiket (ör. "Hazır", "5 öğe").
+/// Küçük etiket (ör. "Hazır", "5 öğe").
 struct Chip: View {
     let text: String
     var background = Theme.tint
-    var foreground = Theme.link
+    var foreground = Theme.mute
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .font(Theme.mono(11, .medium))
             .foregroundStyle(foreground)
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(background, in: Capsule())
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(background, in: RoundedRectangle(cornerRadius: Mekit.radiusSmall))
     }
 }
 
 extension View {
-    /// İnce kenarlıklı, beyaz (ya da koyu kahve) yuvarlak köşeli kart.
+    /// İnce kenarlıklı yüzey kartı.
     func card(padding: CGFloat = 16) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.line))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Mekit.radiusLarge))
+            .overlay(RoundedRectangle(cornerRadius: Mekit.radiusLarge).strokeBorder(Theme.line))
     }
 }
 
@@ -263,5 +258,36 @@ struct RowDivider: View {
 
     var body: some View {
         Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, leading)
+    }
+}
+
+/// Mekit Lab işareti (takımyıldız). Kurala göre yalnızca Ayarlar › Hakkında bölümünde küçük imza olarak kullanılır.
+/// `01 Logo/SVG/mekitlab-isaret-seffaf-*` ile aynı geometri (viewBox 6 5 52 54).
+struct MekitMark: View {
+    var height: CGFloat = 18
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        Canvas { context, canvas in
+            let s = canvas.height / 54
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: (x - 6) * s, y: (y - 5) * s) }
+            func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: (x - 6 - r) * s, y: (y - 5 - r) * s, width: 2 * r * s, height: 2 * r * s))
+            }
+            var line = Path()
+            line.move(to: p(15, 47))
+            [p(15, 17), p(32, 35), p(49, 17), p(49, 47)].forEach { line.addLine(to: $0) }
+            context.stroke(line, with: .color(Mekit.color(Mekit.dim.value(dark: dark))),
+                           style: StrokeStyle(lineWidth: max(0.75, 1.5 * s), lineCap: .round, lineJoin: .round))
+            let star = Mekit.color(Mekit.text.value(dark: dark))
+            for (x, y, r) in [(15.0, 47.0, 2.5), (15, 17, 3), (49, 17, 3), (49, 47, 2.5)] { context.fill(dot(x, y, r), with: .color(star)) }
+            context.fill(dot(32, 35, 5), with: .color(Mekit.color(Mekit.spark.dark)))
+            if !dark { context.stroke(dot(32, 35, 5), with: .color(Mekit.color(Mekit.sparkText.light)), lineWidth: 1.2 * s) }
+            context.fill(dot(53, 54, 2), with: .color(Mekit.color(Mekit.clay.dark)))
+            context.fill(dot(10, 9, 1.5), with: .color(Mekit.color(Mekit.lapis.dark)))
+        }
+        .frame(width: height * 52 / 54, height: height)
+        .accessibilityLabel("Mekit Lab")
     }
 }

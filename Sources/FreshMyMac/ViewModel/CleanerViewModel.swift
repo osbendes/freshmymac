@@ -51,19 +51,19 @@ final class CleanerViewModel {
         if selection.contains(task.id) { selection.remove(task.id) } else { selection.insert(task.id) }
     }
 
-    func scan() async {
+    /// Görevleri ölçer (varsayılan: tümü). Disk işi kendi kuyruğunda aynı anda en fazla `DiskIO.maxConcurrency`
+    /// görevle yürür; Swift iş parçacığı havuzu tıkanmaz, tarama sırasında arayüz akıcı kalır.
+    func scan(_ subset: [CleanupTask]? = nil) async {
         guard !isScanning else { return }
         isScanning = true
         defer { isScanning = false }
-        for task in tasks where task.isMeasurable { scanStates[task.id] = .scanning }
+        let all = subset ?? tasks
+        for task in all where !task.isMeasurable { scanStates[task.id] = .notMeasurable }
+        let toScan = all.filter(\.isMeasurable)
+        for task in toScan { scanStates[task.id] = .scanning }
 
-        await withTaskGroup(of: (String, ScanState).self) { group in
-            for task in tasks {
-                group.addTask { (task.id, CleanupEngine.scan(task)) }
-            }
-            for await (id, state) in group {
-                scanStates[id] = state
-            }
+        await DiskIO.forEach(toScan, { CleanupEngine.scan($0) }) { task, state in
+            scanStates[task.id] = state
         }
         onScanFinished?()
     }
@@ -87,7 +87,7 @@ final class CleanerViewModel {
                 log.append(LogEntry(title: task.title, detail: L("\(blocker) açık olduğu için atlandı. Kapatıp tekrar deneyin.", "Skipped because \(blocker) is open. Quit it and try again."), success: false))
                 continue
             }
-            let result = await Task.detached { await CleanupEngine.clean(task) }.value
+            let result = await CleanupEngine.clean(task)
             freed += result.freedBytes
             append(task.title, result)
         }
@@ -100,7 +100,8 @@ final class CleanerViewModel {
 
         lastFreedBytes = freed
         isCleaning = false
-        await scan()
+        // Yalnızca temizlenen görevler yeniden ölçülür; diğerleri değişmedi.
+        await scan(toRun)
         return freed
     }
 

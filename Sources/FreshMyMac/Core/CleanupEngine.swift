@@ -42,12 +42,13 @@ enum CleanupEngine {
     static func clean(_ task: CleanupTask) async -> CleanupResult {
         switch task.action {
         case let .deleteContents(dirs, excluding, olderThanDays):
-            let urls = dirs.flatMap { dir in
-                filtered(FileUtils.contents(of: dir) ?? [], excluding: excluding, olderThanDays: olderThanDays)
+            return await DiskIO.run {
+                delete(dirs.flatMap { dir in
+                    filtered(FileUtils.contents(of: dir) ?? [], excluding: excluding, olderThanDays: olderThanDays)
+                })
             }
-            return delete(urls)
         case let .deleteItems(resolve):
-            return delete(resolve().filter(FileUtils.exists))
+            return await DiskIO.run { delete(resolve().filter(FileUtils.exists)) }
         case let .shell(command):
             return result(from: await Shell.run(command))
         case let .privileged(commands):
@@ -65,17 +66,15 @@ enum CleanupEngine {
 
     // MARK: Yardımcılar
 
+    /// Tek geçiş: her öğe bir kez gezilir, dosyaları silinir ve boşalan alan aynı gezintide toplanır.
+    /// Önceden silmeden önce ayrı bir ölçüm yapılıyordu (aynı ağaç iki kez geziliyordu).
     private static func delete(_ urls: [URL]) -> CleanupResult {
         var result = CleanupResult()
         for url in urls {
-            let size = FileUtils.allocatedSize(of: url)
-            do {
-                try FileManager.default.removeItem(at: url)
-                result.freedBytes += size
-                result.removedItems += 1
-            } catch {
-                result.failedItems += 1
-            }
+            let report = FileTree.remove(url)
+            result.freedBytes += report.bytes
+            result.removedItems += report.removedItems
+            if report.failedItems > 0 { result.failedItems += 1 }
         }
         if result.failedItems > 0 {
             result.message = L("\(result.failedItems) öğe kullanımda veya korumalı olduğu için atlandı.", "\(result.failedItems) items were skipped because they are in use or protected.")

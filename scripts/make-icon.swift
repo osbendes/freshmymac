@@ -46,6 +46,10 @@ func render(_ px: Int) -> Data {
     sparkle(305 * s, 720 * s, 95 * s).fill()
     sparkle(780 * s, 790 * s, 58 * s).fill()
 
+    // Mekit dokunuşu (Arayüz Kuralları §2): logonun köşesinde küçük kil nokta; ana form değişmez.
+    NSColor(srgbRed: 0xE2 / 255.0, green: 0x68 / 255.0, blue: 0x3C / 255.0, alpha: 1).setFill()
+    NSBezierPath(ovalIn: NSRect(x: 838 * s, y: 838 * s, width: 44 * s, height: 44 * s)).fill()
+
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }

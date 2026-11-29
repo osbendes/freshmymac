@@ -156,6 +156,7 @@ final class AppState {
         guard !started else { return }
         started = true
         refreshDisk()
+        watchSharedFolder()
         Task { await refreshPrivileges() }
         Task { await cleaner.scan() }
         Task { await schedulerLoop() }
@@ -199,6 +200,24 @@ final class AppState {
         publishWidgetStatus()
     }
 
+    /// Widget panelinde ya da büyük widget'ta yapılan seçim değişiklikleri ortak klasördeki preset.json'a
+    /// yazılır; klasör izlenerek Ayarlar ekranı ve menü çubuğu anında güncellenir.
+    private var folderWatcher: DispatchSourceFileSystemObject?
+
+    private func watchSharedFolder() {
+        let directory = SharedStore.directory
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let descriptor = open(directory.path(percentEncoded: false), O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { self?.settings.reloadPreset() }
+        }
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+        folderWatcher = source
+    }
+
     func refreshDisk() {
         disk = DiskInfo.current()
     }
@@ -214,6 +233,7 @@ final class AppState {
     /// Ön ayardaki (ya da verilen) görevleri çalıştırır. `allowPasswordPrompt: false` şifre gerektirecekleri atlar.
     @discardableResult
     func quickClean(_ tasks: [CleanupTask]? = nil, allowPasswordPrompt: Bool = true) async -> Int64 {
+        settings.reloadPreset()
         let freed = await cleaner.clean(tasks ?? presetTasks, allowPasswordPrompt: allowPasswordPrompt)
         settings.lastQuickClean = .now
         settings.lastQuickFreed = freed
@@ -236,6 +256,8 @@ final class AppState {
     // MARK: Widget
 
     func publishWidgetStatus() {
+        // Ekran görüntüsü modu (başka dil, örnek veri) gerçek widget'ın durumunu değiştirmesin.
+        guard UserDefaults.standard.string(forKey: "snapshot") == nil else { return }
         let tasks = cleaner.tasks.map { task in
             var bytes: Int64?
             if case let .measured(measured, _) = cleaner.scanStates[task.id] { bytes = measured }
@@ -247,14 +269,20 @@ final class AppState {
                 needsPassword: task.needsPassword
             )
         }
-        WidgetStatus(
+        let status = WidgetStatus(
             tasks: tasks,
             language: L10n.language.resolved,
             lastCleanDate: settings.lastQuickClean,
             lastFreedBytes: settings.lastQuickFreed,
-        ).save()
+        )
+        // WidgetKit'in günlük yenileme bütçesi var; değişiklik yoksa yazma ve yenileme yapılmaz.
+        guard status != lastPublishedStatus else { return }
+        lastPublishedStatus = status
+        status.save()
         WidgetCenter.shared.reloadAllTimelines()
     }
+
+    private var lastPublishedStatus: WidgetStatus?
 
     /// Widget düğmelerinden gelen `freshmymac://…` adreslerini işler.
     func handle(_ url: URL) {

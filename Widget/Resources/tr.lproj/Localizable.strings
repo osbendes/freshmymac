@@ -7,3 +7,17 @@
 "Run cleanup" = "Temizliği çalıştır";
 "Action" = "İşlem";
 "Toggle cleanup task" = "Temizlik görevini seç";
+"App caches" = "Uygulama önbellekleri";
+"User logs" = "Kullanıcı günlükleri";
+"Trash" = "Çöp Kutusu";
+"Browser caches" = "Tarayıcı önbellekleri";
+"Browser history" = "Tarayıcı geçmişi";
+"Browser cookies" = "Tarayıcı çerezleri";
+"Internet cache (flushdns)" = "İnternet önbelleği (flushdns)";
+"Quick Look thumbnails" = "Quick Look küçük resimleri";
+"Free up memory" = "Belleği boşalt";
+"Xcode DerivedData" = "Xcode DerivedData";
+"Unavailable simulators" = "Kullanılamayan simülatörler";
+"Homebrew cleanup" = "Homebrew temizliği";
+"npm cache" = "npm önbelleği";
+"Choose what this widget cleans." = "Bu widget'ın neleri temizleyeceğini seçin.";

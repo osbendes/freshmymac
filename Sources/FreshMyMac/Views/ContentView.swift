@@ -78,12 +78,8 @@ private struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Theme.onAcc)
-                    .frame(width: 28, height: 28)
-                    .background(Theme.acc, in: RoundedRectangle(cornerRadius: 8))
-                Text("FreshMyMac").font(.system(size: 16, weight: .semibold, design: .rounded))
+                AppMark(size: 28)
+                Text("FreshMyMac").font(Theme.sans(16, .semibold))
             }
             .padding(.horizontal, 6)
             .padding(.top, 44) // Trafik ışıklarının altı.
@@ -94,12 +90,11 @@ private struct Sidebar: View {
                 }
             }
             Spacer()
-            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
-                Text(L("Sürüm \(version)", "Version \(version)"))
-                    .font(.system(size: 11, design: .rounded))
-                    .foregroundStyle(Theme.mute)
-                    .padding(.horizontal, 6)
-            }
+            // Mekit Lab imzası: "<Uygulama> by Mekit Lab", Geist Mono, küçük, ikincil renk.
+            Text(verbatim: "FreshMyMac by Mekit Lab")
+                .font(Theme.mono(10, .regular))
+                .foregroundStyle(Theme.mute)
+                .padding(.horizontal, 6)
         }
         .padding(14)
         .frame(width: 230)
@@ -121,12 +116,19 @@ private struct SidebarItem: View {
             } icon: {
                 Image(systemName: item.icon).frame(width: 20)
             }
-            .font(.system(size: 13, weight: isActive ? .semibold : .medium, design: .rounded))
-            .foregroundStyle(isActive ? Theme.onAcc : (hovering ? Theme.fg : Theme.mute))
+            .font(Theme.sans(13, isActive ? .semibold : .medium))
+            .foregroundStyle(isActive || hovering ? Theme.fg : Theme.mute)
             .padding(.horizontal, 12).padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isActive ? Theme.acc : (hovering ? Theme.card : .clear), in: Capsule())
-            .contentShape(Capsule())
+            // Sarı ana eyleme ayrıldığı için etkin ekran yüzey tonu ve sarı odak çizgisiyle gösterilir.
+            .background(isActive || hovering ? Theme.card : .clear, in: RoundedRectangle(cornerRadius: Mekit.radiusMedium))
+            .overlay(alignment: .leading) {
+                if isActive {
+                    RoundedRectangle(cornerRadius: 1).fill(Theme.sparkText).frame(width: 2, height: 16).padding(.leading, 2)
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: Mekit.radiusMedium).strokeBorder(isActive ? Theme.line : .clear))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -145,11 +147,11 @@ struct ScreenHeader<Actions: View>: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
-                    Text(title).font(.system(size: 24, weight: .bold, design: .rounded))
+                    Text(title).font(Theme.sans(24, .bold))
                     if let badge { Chip(text: badge) }
                 }
                 Text(subtitle)
-                    .font(.system(size: 13, design: .rounded))
+                    .font(Theme.sans(13))
                     .foregroundStyle(Theme.mute)
                     .monospacedDigit()
             }
@@ -171,10 +173,10 @@ struct EmptyState: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Plate(icon: icon, color: Theme.acc, size: 48)
-            Text(title).font(.system(size: 15, weight: .semibold, design: .rounded))
+            Plate(icon: icon, size: 48, foreground: Theme.mute)
+            Text(title).font(Theme.sans(15, .semibold))
             Text(message)
-                .font(.system(size: 13))
+                .font(Theme.sans(13))
                 .foregroundStyle(Theme.mute)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)

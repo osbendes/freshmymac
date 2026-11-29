@@ -52,16 +52,12 @@ struct CleanupView: View {
 
     private var summaryCard: some View {
         HStack(spacing: 14) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Theme.fg)
-                .frame(width: 44, height: 44)
-                .overlay(Circle().strokeBorder(Theme.acc, lineWidth: 4))
+            Plate(icon: "sparkles", size: 44, foreground: Theme.sparkText)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L("\(model.selection.count) / \(model.tasks.count) görev seçili", "\(model.selection.count) / \(model.tasks.count) tasks selected"))
-                    .font(.system(size: 14, weight: .medium))
+                    .font(Theme.sans(14, .medium))
                 Text(L("Yalnızca seçtiğiniz görevlerin konumları temizlenir. Silinen dosyalar geri alınamaz.", "Only the locations of the tasks you select are cleaned. Deleted files cannot be recovered."))
-                    .font(.system(size: 12))
+                    .font(Theme.sans(12))
                     .foregroundStyle(Theme.mute)
             }
             Spacer(minLength: 8)
@@ -103,10 +99,10 @@ struct CleanupView: View {
             ForEach(model.log) { entry in
                 HStack(alignment: .top, spacing: 12) {
                     Plate(icon: entry.success ? "checkmark" : "exclamationmark",
-                          color: entry.success ? Theme.mint : Theme.peach, size: 24)
+                          size: 24, foreground: entry.success ? Theme.onOk : Theme.onWarn)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.title).font(.system(size: 13, weight: .medium))
-                        Text(entry.detail).font(.system(size: 12)).foregroundStyle(Theme.mute)
+                        Text(entry.title).font(Theme.sans(13, .medium))
+                        Text(entry.detail).font(Theme.sans(12)).foregroundStyle(Theme.mute)
                     }
                 }
             }

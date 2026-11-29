@@ -37,13 +37,13 @@ struct LargeFilesView: View {
                             SelectAllToggle(ids: model.allIDs, selection: $model.selection)
                             if !model.selection.isEmpty {
                                 Text(L("\(model.selection.count) öğe seçili · \(Format.bytes(model.selectedBytes))", "\(model.selection.count) items selected · \(Format.bytes(model.selectedBytes))"))
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(Theme.sans(12, .semibold))
                                     .foregroundStyle(Theme.mute)
                             }
                             Spacer(minLength: 8)
                             Segmented(selection: $model.grouping, options: LargeFileGrouping.allCases, title: \.title)
                             HStack(spacing: 6) {
-                                Text(L("Sırala", "Sort")).font(.system(size: 12)).foregroundStyle(Theme.mute)
+                                Text(L("Sırala", "Sort")).font(Theme.sans(12)).foregroundStyle(Theme.mute)
                                 Segmented(selection: $model.sort, options: LargeFileSort.allCases, title: \.title)
                             }
                         }
@@ -84,10 +84,10 @@ struct LargeFilesView: View {
             }
             Rectangle().fill(Theme.line).frame(width: 1, height: 18)
             Stepper(L("En az \(model.minSizeMB) MB", "At least \(model.minSizeMB) MB"), value: $model.minSizeMB, in: 0...10_000, step: 50)
-                .font(.system(size: 12))
+                .font(Theme.sans(12))
             if model.mode == .old {
                 Stepper(L("\(model.olderThanDays) günden eski", "Older than \(model.olderThanDays) days"), value: $model.olderThanDays, in: 7...730, step: 7)
-                    .font(.system(size: 12))
+                    .font(Theme.sans(12))
             }
             Spacer(minLength: 8)
             Menu {
@@ -154,16 +154,16 @@ struct LargeFilesView: View {
                 .accessibilityLabel(file.name)
             Plate(fileName: file.name)
             VStack(alignment: .leading, spacing: 2) {
-                Text(file.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Text(file.name).font(Theme.sans(13, .medium)).lineLimit(1).truncationMode(.middle)
                 Text(file.url.deletingLastPathComponent().path(percentEncoded: false)
                     .replacingOccurrences(of: FileUtils.home.path(percentEncoded: false), with: "~/"))
-                    .font(.system(size: 11))
+                    .font(Theme.sans(11))
                     .foregroundStyle(Theme.mute)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Spacer(minLength: 8)
-            Text(Format.date(file.date)).font(.system(size: 12)).foregroundStyle(Theme.mute)
+            Text(Format.date(file.date)).font(Theme.sans(12)).foregroundStyle(Theme.mute)
                 .frame(width: 90, alignment: .trailing)
             Text(Format.bytes(file.size)).font(Theme.mono(13))
                 .frame(width: 80, alignment: .trailing)

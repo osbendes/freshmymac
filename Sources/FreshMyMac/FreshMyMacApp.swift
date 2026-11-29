@@ -6,6 +6,8 @@ struct FreshMyMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var state = AppState.shared
 
+    init() { Mekit.registerFonts() }
+
     var body: some Scene {
         Window("FreshMyMac", id: "main") {
             ContentView()
@@ -13,7 +15,7 @@ struct FreshMyMacApp: App {
                 .background(LaunchWindowGate())
                 .environment(state)
                 .tint(Theme.acc)
-                .fontDesign(.rounded)
+                .font(Theme.sans(13))
                 .frame(minWidth: 900, minHeight: 600)
                 .onAppear { state.start() }
         }
@@ -27,7 +29,7 @@ struct FreshMyMacApp: App {
                 .environment(\.locale, L10n.locale)
                 .environment(state)
                 .tint(Theme.acc)
-                .fontDesign(.rounded)
+                .font(Theme.sans(13))
                 .onAppear { state.start() }
         }
         .menuBarExtraStyle(.window)

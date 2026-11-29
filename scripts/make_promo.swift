@@ -1,7 +1,8 @@
 // scripts/screenshots.sh'in aldığı ham ekran görüntülerini README görsellerine ve sosyal medya story'lerine
-// dönüştürür. PhoneDrop'un tools/make_promo.swift'iyle aynı görsel dil (sarı zemin, yuvarlak yazı, gölgeli pencere).
+// dönüştürür. Mekit Lab kuralları: düz krem zemin, Geist yazı tipi, ince kenarlık; gölge ve gradyan yok.
 //   swift scripts/make_promo.swift <ham-klasör> <readme-çıktı> <story-çıktı>
 import AppKit
+import CoreText
 
 let args = CommandLine.arguments
 guard args.count == 4 else { fatalError("kullanım: make_promo.swift <ham-klasör> <readme-çıktı> <story-çıktı>") }
@@ -19,7 +20,13 @@ func rgb(_ hex: Int, _ a: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a)
 }
 
-let ink = rgb(0x2B2A28), cream = rgb(0xFFFBF0)
+// Mekit Lab açık tema değerleri (Shared/Mekit.swift ile aynı): --text, --bg, --line.
+let ink = rgb(0x1A1F1E), cream = rgb(0xF3EBDD), line = rgb(0xE2D6C3)
+
+for face in ["Geist-Regular", "Geist-Medium", "Geist-SemiBold"] {
+    let url = URL(fileURLWithPath: "Resources/Fonts/\(face).ttf")
+    guard CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) else { fatalError("yazı tipi yüklenemedi: \(url.path)") }
+}
 
 /// Sol üst köşe başlangıçlı bir bitmap.
 final class Canvas {
@@ -41,25 +48,15 @@ final class Canvas {
         ctx.restoreGState()
     }
 
-    func background(_ top: NSColor, _ bottom: NSColor) {
-        let g = CGGradient(colorsSpace: nil, colors: [top.cgColor, bottom.cgColor] as CFArray, locations: nil)!
-        ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: w * 0.35, y: h),
-                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-    }
-
-    /// Büyük düz alanlar boş görünmesin diye yumuşak bir ışık lekesi.
-    func glow(x: CGFloat, y: CGFloat, radius: CGFloat, _ color: NSColor) {
-        let g = CGGradient(colorsSpace: nil, colors: [color.cgColor, color.withAlphaComponent(0).cgColor] as CFArray, locations: nil)!
-        ctx.drawRadialGradient(g, startCenter: CGPoint(x: x, y: y), startRadius: 0, endCenter: CGPoint(x: x, y: y), endRadius: radius, options: [])
+    func background(_ color: NSColor) {
+        ctx.setFillColor(color.cgColor)
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
     }
 
     func rounded(_ r: CGRect, _ radius: CGFloat) -> CGPath { CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil) }
 
-    func fill(_ path: CGPath, _ color: NSColor, shadow: CGFloat = 0) {
-        ctx.saveGState()
-        if shadow > 0 { ctx.setShadow(offset: CGSize(width: 0, height: -shadow * 0.4), blur: shadow, color: NSColor.black.withAlphaComponent(0.28).cgColor) }
+    func fill(_ path: CGPath, _ color: NSColor) {
         ctx.addPath(path); ctx.setFillColor(color.cgColor); ctx.fillPath()
-        ctx.restoreGState()
     }
 
     func stroke(_ path: CGPath, _ color: NSColor, _ width: CGFloat) {
@@ -71,9 +68,8 @@ final class Canvas {
     func text(_ s: String, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat, weight: NSFont.Weight = .regular,
               color: NSColor = ink, align: NSTextAlignment = .left, spacing: CGFloat = 0, kern: CGFloat = 0) -> CGFloat {
         let p = NSMutableParagraphStyle(); p.alignment = align; p.lineSpacing = spacing
-        // Uygulama yuvarlak sistem yazısını kullanıyor; görseller de öyle.
-        let base = NSFont.systemFont(ofSize: size, weight: weight)
-        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        let face = weight.rawValue >= NSFont.Weight.semibold.rawValue ? "SemiBold" : weight == .medium ? "Medium" : "Regular"
+        let font = NSFont(name: "Geist-\(face)", size: size)!
         let str = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: p, .kern: kern])
         let box = str.boundingRect(with: CGSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin])
         NSGraphicsContext.saveGraphicsState()
@@ -83,16 +79,15 @@ final class Canvas {
         return ceil(box.height)
     }
 
-    /// Yuvarlak köşeli, gölgeli ekran görüntüsü (pencere ya da menü çubuğu penceresi). Çerçevesini döndürür.
+    /// Yuvarlak köşeli, ince kenarlıklı ekran görüntüsü (pencere ya da menü çubuğu penceresi). Çerçevesini döndürür.
     @discardableResult
     func shot(_ name: String, x: CGFloat, y: CGFloat, width: CGFloat, radius: CGFloat? = nil) -> CGRect {
         let img = load(name)
         let r = CGRect(x: x, y: y, width: width, height: Canvas.height(name, width: width))
         // Pencere ~11 pt / 1100 pt, menü penceresi ~12 pt / 300 pt köşe yarıçapı.
         let path = rounded(r, radius ?? width * (img.width < 1500 ? 0.04 : 0.011))
-        fill(path, .black, shadow: max(30, width * 0.05))
         ctx.saveGState(); ctx.addPath(path); ctx.clip(); image(img, in: r); ctx.restoreGState()
-        stroke(path, NSColor.black.withAlphaComponent(0.12), 1.5)
+        stroke(path, line, 2)
         return r
     }
 
@@ -106,12 +101,6 @@ final class Canvas {
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
         print(path)
     }
-}
-
-func brand(_ c: Canvas) {
-    c.background(rgb(0xFFE27A), rgb(0xFFCB2E))
-    c.glow(x: c.w * 0.85, y: c.h * 0.12, radius: c.w * 0.7, NSColor.white.withAlphaComponent(0.45))
-    c.glow(x: c.w * 0.05, y: c.h * 0.95, radius: c.w * 0.8, rgb(0xFFB800, 0.5))
 }
 
 struct Texts {
@@ -150,7 +139,7 @@ for t in all {
     // README: büyük pencere, yanında menü çubuğu penceresi
     do {
         let c = Canvas(2000, 1180)
-        brand(c)
+        c.background(cream)
         let mh = c.h - 150
         let mw = mh * 1000 / Canvas.height("overview-\(l)-dark", width: 1000)
         let menuW: CGFloat = 430, overlap: CGFloat = 190
@@ -168,7 +157,7 @@ for t in all {
         let w: CGFloat = 440, gap: CGFloat = 50, top: CGFloat = 70, captionH: CGFloat = 110
         let cell = Canvas.height("overview-\(l)-dark", width: w)
         let c = Canvas(Int(gap + 4 * (w + gap)), Int(top + 2 * (cell + captionH)))
-        c.background(cream, rgb(0xFFF4C7))
+        c.background(cream)
         for (r, row) in rows.enumerated() {
             let y = top + CGFloat(r) * (cell + captionH)
             for (i, name) in row.enumerated() {
@@ -190,7 +179,7 @@ for t in all {
     // Story'ler (1080x1920). Üst ve alttaki ~250 px yazısız kalır: uygulamalar orada kendi arayüzünü çizer.
     for (i, s) in t.stories.enumerated() {
         let c = Canvas(1080, 1920)
-        brand(c)
+        c.background(cream)
         c.text("FRESHMYMAC", x: 90, y: 270, width: 900, size: 30, weight: .bold, color: ink.withAlphaComponent(0.6), kern: 6)
         var y: CGFloat = 325
         y += c.text(s.title, x: 90, y: y, width: 900, size: 92, weight: .heavy, spacing: -6) + 28
@@ -226,7 +215,7 @@ for t in all {
             c.shot("menu-\(l)-dark", x: 540 + 20, y: y + (room - mh) / 2, width: mw)
         }
         let pill = CGRect(x: 220, y: 1590, width: 640, height: 76)
-        c.fill(c.rounded(pill, 38), ink, shadow: 30)
+        c.fill(c.rounded(pill, 38), ink)
         c.text(t.footer, x: pill.minX, y: pill.minY + 17, width: pill.width, size: 32, weight: .semibold, color: cream, align: .center)
         c.save("\(storiesOut)/story-\(l)-\(i + 1).png")
     }

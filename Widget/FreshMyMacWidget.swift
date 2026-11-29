@@ -68,40 +68,74 @@ struct WidgetCleanIntent: AppIntent {
 
 // MARK: - Yapılandırma (sağ tık › Widget'ı Düzenle)
 
-struct CleanTaskEntity: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Cleanup Task"
-    static let defaultQuery = CleanTaskQuery()
-
-    let id: String
-    let title: String
-    let icon: String
-
-    var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(title)", image: .init(systemName: icon))
-    }
-}
-
-/// Görev listesi uygulamanın yazdığı durum dosyasından gelir (adlar uygulamanın dilinde).
-struct CleanTaskQuery: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [CleanTaskEntity] {
-        Self.all().filter { identifiers.contains($0.id) }
-    }
-
-    func suggestedEntities() async throws -> [CleanTaskEntity] { Self.all() }
-
-    static func all() -> [CleanTaskEntity] {
-        (WidgetStatus.load()?.tasks ?? []).map { CleanTaskEntity(id: $0.id, title: $0.title, icon: $0.icon) }
-    }
-}
-
+/// Panelde her temizlik görevi için doğrudan görünen bir anahtar. Varsayılanlar `PresetStore.defaultIDs`
+/// ile aynıdır, widget ilk eklendiği andan itibaren açık görünür. (Dinamik bir görev listesi macOS'ta
+/// kapalı bir "Seç" menüsü olarak çizildiği ve seçimleri panelde göstermediği için tek tek anahtarlar.)
 struct CleanConfigIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "One-Click Clean"
-    static let description = IntentDescription("Choose which cleanups this widget runs. Leave empty to use the One-Click preset from the app.")
+    static let description = IntentDescription("Choose what this widget cleans.")
 
-    @Parameter(title: "Tasks")
-    var tasks: [CleanTaskEntity]?
+    @Parameter(title: "App caches", default: true)
+    var userCaches: Bool
+
+    @Parameter(title: "User logs", default: true)
+    var userLogs: Bool
+
+    @Parameter(title: "Trash", default: false)
+    var trash: Bool
+
+    @Parameter(title: "Browser caches", default: true)
+    var browserCaches: Bool
+
+    @Parameter(title: "Browser history", default: false)
+    var browserHistory: Bool
+
+    @Parameter(title: "Browser cookies", default: false)
+    var browserCookies: Bool
+
+    @Parameter(title: "Internet cache (flushdns)", default: true)
+    var internetCache: Bool
+
+    @Parameter(title: "Quick Look thumbnails", default: true)
+    var quickLook: Bool
+
+    @Parameter(title: "Free up memory", default: false)
+    var memory: Bool
+
+    @Parameter(title: "Xcode DerivedData", default: false)
+    var derivedData: Bool
+
+    @Parameter(title: "Unavailable simulators", default: false)
+    var simulators: Bool
+
+    @Parameter(title: "Homebrew cleanup", default: false)
+    var homebrew: Bool
+
+    @Parameter(title: "npm cache", default: false)
+    var npmCache: Bool
 
     init() {}
+
+    /// Açık anahtarların görev kimlikleri (bu Mac'te bulunmayan görevleri uygulama yok sayar).
+    var selectedIDs: [String] {
+        [
+            (userCaches, "user-caches"),
+            (userLogs, "user-logs"),
+            (trash, "trash"),
+            (browserCaches, "browser-caches"),
+            (browserHistory, "browser-history"),
+            (browserCookies, "browser-cookies"),
+            (internetCache, "dns-flush"),
+            (quickLook, "quicklook"),
+            (memory, "purge-ram"),
+            (derivedData, "xcode-derived"),
+            (simulators, "simulators"),
+            (homebrew, "homebrew"),
+            (npmCache, "npm-cache"),
+        ]
+        .filter(\.0)
+        .map(\.1)
+    }
 }
 
 /// Widget, uygulamanın seçtiği dilde görünür (durum dosyasındaki `language`).
@@ -196,12 +230,34 @@ struct ConfigurableProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> StatusEntry { .placeholder }
 
     func snapshot(for configuration: CleanConfigIntent, in context: Context) async -> StatusEntry {
-        let entry = StatusEntry.current(custom: configuration.customIDs)
+        let entry = StatusEntry.current()
         return entry.status.tasks.isEmpty ? .placeholder : entry
     }
 
     func timeline(for configuration: CleanConfigIntent, in context: Context) async -> Timeline<StatusEntry> {
-        StatusEntry.timeline(custom: configuration.customIDs)
+        PanelSync.apply(configuration, family: context.family)
+        return StatusEntry.timeline(custom: nil)
+    }
+}
+
+/// Paneldeki anahtarlar, uygulamadaki Tek Tık ön ayarını düzenler: widget her zaman ön ayarı gösterir ve
+/// temizler. macOS uygulamaların bir widget'ın panel ayarını değiştirmesine izin vermediği için eşitleme tek
+/// yönlüdür; bu yüzden panelin tamamı değil yalnızca değiştirilen anahtarlar ön ayara uygulanır. Böylece
+/// uygulamada sonradan yapılan bir değişiklik, panel eski durumu gösterse bile ezilmez.
+enum PanelSync {
+    static func apply(_ configuration: CleanConfigIntent, family: WidgetFamily) {
+        let key = "panelSelection.\(family)"
+        let defaults = UserDefaults.standard
+        let current = Set(configuration.selectedIDs)
+        defer { defaults.set(current.sorted(), forKey: key) }
+        // İlk görüş (widget yeni eklendi) bir düzenleme değil; yalnızca hatırlanır.
+        guard let previous = defaults.stringArray(forKey: key).map(Set.init), previous != current else { return }
+        var preset = PresetStore.load() ?? PresetStore.defaultIDs
+        preset.formUnion(current.subtracting(previous))
+        preset.subtract(previous.subtracting(current))
+        PresetStore.save(preset)
+        // Büyük widget ve uygulama da yeni seçimi göstersin.
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
@@ -219,12 +275,6 @@ struct PickerProvider: TimelineProvider {
     }
 }
 
-private extension CleanConfigIntent {
-    var customIDs: [String]? {
-        guard let tasks, !tasks.isEmpty else { return nil }
-        return tasks.map(\.id)
-    }
-}
 
 // MARK: - Renkler
 
@@ -242,21 +292,25 @@ private struct Palette {
         monochrome = mode != .fullColor
     }
 
-    var bg: Color { hex(dark ? 0x1F1D18 : 0xFFFBF0) }
-    var card: Color { monochrome ? .white.opacity(0.08) : hex(dark ? 0x2A2720 : 0xFFFFFF) }
-    var fg: Color { monochrome ? .white : hex(dark ? 0xF5F0E1 : 0x2B2A28) }
-    var mute: Color { monochrome ? .white.opacity(0.6) : hex(dark ? 0x9E988A : 0x8A857A) }
-    var line: Color { monochrome ? .white.opacity(0.15) : hex(dark ? 0x38342B : 0xEFEAE0) }
-    var tint: Color { monochrome ? .white.opacity(0.12) : hex(dark ? 0x38342B : 0xFFF4C7) }
-    var acc: Color { monochrome ? .white.opacity(0.18) : hex(0xFFD230) }
-    var onAcc: Color { monochrome ? .white : hex(0x2B2A28) }
-    var okSoft: Color { monochrome ? .white.opacity(0.18) : hex(dark ? 0x24402F : 0xCDEFE0) }
-    var onOk: Color { monochrome ? .white : hex(dark ? 0x7CCFA8 : 0x1F6B4A) }
-    var warnSoft: Color { monochrome ? .white.opacity(0.18) : hex(dark ? 0x45291F : 0xFFE1DC) }
-    var onWarn: Color { monochrome ? .white : hex(dark ? 0xF2877B : 0xA3402F) }
+    // Renkler Mekit değişkenlerinden (mekitlab-renkler.css); widget sistem görünümünü izler.
+    var bg: Color { token(Mekit.bg) }
+    var card: Color { monochrome ? .white.opacity(0.08) : token(Mekit.surface) }
+    var fg: Color { monochrome ? .white : token(Mekit.text) }
+    var mute: Color { monochrome ? .white.opacity(0.6) : token(Mekit.muted) }
+    var line: Color { monochrome ? .white.opacity(0.15) : token(Mekit.line) }
+    var tint: Color { monochrome ? .white.opacity(0.12) : token(Mekit.line) }
+    /// Ana eylem: spark sarısı dolgu, koyu yazı.
+    var acc: Color { monochrome ? .white.opacity(0.18) : token(Mekit.spark) }
+    var onAcc: Color { monochrome ? .white : token(Mekit.onSpark) }
+    /// İkincil vurgu: kil metni.
+    var link: Color { monochrome ? .white.opacity(0.8) : token(Mekit.clayText) }
+    var okSoft: Color { monochrome ? .white.opacity(0.18) : token(Mekit.spark, opacity: 0.14) }
+    var onOk: Color { monochrome ? .white : token(Mekit.sparkText) }
+    var warnSoft: Color { monochrome ? .white.opacity(0.18) : token(Mekit.clay, opacity: 0.14) }
+    var onWarn: Color { monochrome ? .white : token(Mekit.clayText) }
 
-    private func hex(_ value: Int) -> Color {
-        Color(.sRGB, red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
+    private func token(_ token: Mekit.Token, opacity: Double = 1) -> Color {
+        Mekit.color(token.value(dark: dark), opacity: opacity)
     }
 }
 
@@ -274,7 +328,7 @@ struct QuickCleanWidgetView: View {
             default: MediumView(entry: entry)
             }
         }
-        .fontDesign(.rounded)
+        .font(Mekit.sans(13))
         .environment(\.locale, L10n.locale)
     }
 }
@@ -295,39 +349,39 @@ private struct PhaseTile: View {
     var body: some View {
         let p = Palette(scheme, renderingMode)
         ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: Mekit.radiusLarge, style: .continuous)
                 .fill(fill(p))
             Group {
                 if entry.isRunning, let phase = entry.phase {
                     VStack(spacing: 8) {
                         TimerRing(started: phase.startedAt ?? phase.date, elapsedFrom: entry.elapsedFrom, color: p.onAcc, size: iconSize + 8)
-                        ElapsedLabel(elapsedFrom: entry.elapsedFrom, font: .system(size: 14, weight: .bold, design: .rounded))
+                        ElapsedLabel(elapsedFrom: entry.elapsedFrom, font: Mekit.sans(14, .bold))
                     }
                     .foregroundStyle(p.onAcc)
                 } else {
                     switch entry.phase?.kind {
                     case .done?:
                         VStack(spacing: 4) {
-                            Image(systemName: "checkmark.circle.fill").font(.system(size: iconSize, weight: .semibold))
+                            Image(systemName: "checkmark.circle.fill").font(Mekit.sans(iconSize, .semibold))
                             if let freed = entry.phase?.freedBytes {
                                 Text(bytes(freed))
-                                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                                    .font(Mekit.sans(17, .bold))
                                     .contentTransition(.numericText())
                             } else {
-                                Text(L("Tamam", "Done")).font(.system(size: 17, weight: .bold, design: .rounded))
+                                Text(L("Tamam", "Done")).font(Mekit.sans(17, .bold))
                             }
                         }
                         .foregroundStyle(p.onOk)
                     case .failed?:
                         VStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: iconSize - 6, weight: .semibold))
-                            Text(L("Tekrar dene", "Try again")).font(.system(size: 14, weight: .bold, design: .rounded))
+                            Image(systemName: "exclamationmark.triangle.fill").font(Mekit.sans(iconSize - 6, .semibold))
+                            Text(L("Tekrar dene", "Try again")).font(Mekit.sans(14, .bold))
                         }
                         .foregroundStyle(p.onWarn)
                     default:
                         VStack(spacing: 6) {
-                            Image(systemName: "sparkles").font(.system(size: iconSize, weight: .semibold))
-                            Text(L("Temizle", "Clean")).font(.system(size: 17, weight: .bold, design: .rounded))
+                            Image(systemName: "sparkles").font(Mekit.sans(iconSize, .semibold))
+                            Text(L("Temizle", "Clean")).font(Mekit.sans(17, .bold))
                         }
                         .foregroundStyle(p.onAcc)
                     }
@@ -387,6 +441,7 @@ private struct ElapsedLabel: View {
 /// Aşamaya göre alttaki kısa not.
 private func phaseCaption(_ entry: StatusEntry) -> String {
     guard let phase = entry.phase else {
+        if entry.selectedCount == 0 { return L("Sağ tık › görev seçin", "Right-click › choose tasks") }
         return entry.presetBytes > 0
             ? L("≈ \(bytes(entry.presetBytes)) kazanç", "≈ \(bytes(entry.presetBytes)) to free")
             : L("\(entry.selectedCount) görev hazır", "\(entry.selectedCount) tasks ready")
@@ -414,9 +469,9 @@ private struct SmallView: View {
                 PhaseTile(entry: entry)
             }
             .buttonStyle(.plain)
-            .disabled(entry.phase?.isRunning == true)
+            .disabled(entry.phase?.isRunning == true || entry.selectedCount == 0)
             Text(phaseCaption(entry))
-                .font(.system(size: 11, weight: .medium))
+                .font(Mekit.sans(11, .medium))
                 .foregroundStyle(p.mute)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -437,25 +492,27 @@ private struct MediumView: View {
                 PhaseTile(entry: entry, iconSize: 30)
             }
             .buttonStyle(.plain)
-            .disabled(entry.phase?.isRunning == true)
+            .disabled(entry.phase?.isRunning == true || entry.selectedCount == 0)
             .frame(width: 130)
 
             VStack(alignment: .leading, spacing: 4) {
                 Header()
                 Spacer(minLength: 0)
                 Text(entry.phase?.freedBytes.map(bytes) ?? bytes(entry.presetBytes))
-                    .font(.system(size: 26, weight: .bold, design: .monospaced))
+                    .font(Mekit.mono(26, .bold))
                     .foregroundStyle(p.fg)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                     .contentTransition(.numericText())
                 Text(entry.phase?.freedBytes != nil ? L("boşaltıldı", "freed") : L("temizlenebilir", "cleanable"))
-                    .font(.system(size: 11)).foregroundStyle(p.mute)
+                    .font(Mekit.sans(11)).foregroundStyle(p.mute)
                 Spacer(minLength: 0)
                 Text(entry.phase == nil
-                     ? L("\(entry.selectedCount) görev · sağ tık › Widget'ı Düzenle", "\(entry.selectedCount) tasks · right-click › Edit Widget")
+                     ? (entry.selectedCount == 0
+                        ? L("Sağ tık › görev seçin", "Right-click › choose tasks")
+                        : L("\(entry.selectedCount) görev seçili", "\(entry.selectedCount) tasks selected"))
                      : phaseCaption(entry))
-                    .font(.system(size: 10)).foregroundStyle(p.mute)
+                    .font(Mekit.sans(10)).foregroundStyle(p.mute)
                     .lineLimit(1).minimumScaleFactor(0.8)
                 Button(intent: WidgetCleanIntent(.flushdns)) {
                     Pill(title: L("İnternet Önbelleği", "Internet Cache"), systemImage: "network", primary: false)
@@ -483,10 +540,10 @@ private struct LargeView: View {
                 Header()
                 Spacer()
                 Text("\(entry.selectedCount) / \(entry.status.tasks.count)")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(Mekit.sans(11, .bold))
                     .foregroundStyle(p.fg)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(p.tint, in: Capsule())
+                    .background(p.tint, in: RoundedRectangle(cornerRadius: Mekit.radiusSmall, style: .continuous))
             }
 
             LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
@@ -495,8 +552,8 @@ private struct LargeView: View {
                 }
             }
             .padding(12)
-            .background(p.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(p.line))
+            .background(p.card, in: RoundedRectangle(cornerRadius: Mekit.radiusMedium, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Mekit.radiusMedium, style: .continuous).strokeBorder(p.line))
 
             Spacer(minLength: 0)
 
@@ -511,7 +568,7 @@ private struct LargeView: View {
                 Spacer()
                 if entry.needsPassword {
                     Label(L("Şifre istenebilir", "May ask for password"), systemImage: "lock.fill")
-                        .font(.system(size: 10)).foregroundStyle(p.mute)
+                        .font(Mekit.sans(10)).foregroundStyle(p.mute)
                 }
             }
         }
@@ -529,7 +586,7 @@ private struct LargeCleanButton: View {
         HStack(spacing: 8) {
             if entry.isRunning, let phase = entry.phase {
                 TimerRing(started: phase.startedAt ?? phase.date, elapsedFrom: entry.elapsedFrom, color: p.onAcc, size: 16)
-                ElapsedLabel(elapsedFrom: entry.elapsedFrom, font: .system(size: 13, weight: .semibold, design: .rounded))
+                ElapsedLabel(elapsedFrom: entry.elapsedFrom, font: Mekit.sans(13, .semibold))
             } else {
             switch entry.phase?.kind {
             case .requested?, .cleaning?:
@@ -549,12 +606,12 @@ private struct LargeCleanButton: View {
             }
             }
         }
-        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .font(Mekit.sans(13, .semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(background(p), in: Capsule())
+        .background(background(p), in: RoundedRectangle(cornerRadius: Mekit.radiusMedium, style: .continuous))
         .foregroundStyle(foreground(p))
         .transition(.opacity)
         .id(entry.isRunning ? "running" : (entry.phase?.kind.rawValue ?? "idle"))
@@ -590,7 +647,7 @@ private struct TaskToggle: View {
         Toggle(isOn: isOn, intent: ToggleTaskIntent(taskID: task.id)) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(task.title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(Mekit.sans(12, .medium))
                     .foregroundStyle(p.fg)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -603,7 +660,7 @@ private struct TaskToggle: View {
                         Text(" ")
                     }
                 }
-                .font(.system(size: 10))
+                .font(Mekit.sans(10))
                 .foregroundStyle(p.mute)
             }
         }
@@ -617,16 +674,16 @@ private struct CheckToggleStyle: ToggleStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
+            RoundedRectangle(cornerRadius: Mekit.radiusSmall, style: .continuous)
                 .fill(configuration.isOn ? palette.acc : Color.clear)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    RoundedRectangle(cornerRadius: Mekit.radiusSmall, style: .continuous)
                         .strokeBorder(configuration.isOn ? Color.clear : palette.mute.opacity(0.6), lineWidth: 1.5)
                 )
                 .overlay {
                     if configuration.isOn {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .heavy))
+                            .font(Mekit.sans(9, .heavy))
                             .foregroundStyle(palette.onAcc)
                     }
                 }
@@ -645,13 +702,13 @@ private struct Header: View {
     var body: some View {
         let p = Palette(scheme, renderingMode)
         HStack(spacing: 6) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(p.onAcc)
-                .frame(width: 20, height: 20)
-                .background(p.acc, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            if p.monochrome {
+                Image(systemName: "sparkles").font(Mekit.sans(11, .semibold)).foregroundStyle(p.fg).frame(width: 20, height: 20)
+            } else {
+                AppMark(size: 20)
+            }
             Text("FreshMyMac")
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(Mekit.sans(13, .semibold))
                 .foregroundStyle(p.fg)
         }
     }
@@ -666,7 +723,7 @@ private struct LastClean: View {
         let p = Palette(scheme, renderingMode)
         if let date = status.lastCleanDate {
             VStack(alignment: .leading, spacing: 1) {
-                Text(L("Son temizlik", "Last cleanup")).font(.system(size: 10)).foregroundStyle(p.mute)
+                Text(L("Son temizlik", "Last cleanup")).font(Mekit.sans(10)).foregroundStyle(p.mute)
                 Group {
                     if L10n.isTurkish {
                         Text("\(date, style: .relative) önce · \(bytes(status.lastFreedBytes ?? 0))")
@@ -674,11 +731,11 @@ private struct LastClean: View {
                         Text("\(date, style: .relative) ago · \(bytes(status.lastFreedBytes ?? 0))")
                     }
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(Mekit.sans(10, .medium))
                 .foregroundStyle(p.fg)
             }
         } else {
-            Text(L("Henüz temizlik yapılmadı", "No cleanup yet")).font(.system(size: 10)).foregroundStyle(p.mute)
+            Text(L("Henüz temizlik yapılmadı", "No cleanup yet")).font(Mekit.sans(10)).foregroundStyle(p.mute)
         }
     }
 }
@@ -694,13 +751,13 @@ private struct Pill: View {
     var body: some View {
         let p = Palette(scheme, renderingMode)
         Label(title, systemImage: systemImage)
-            .font(.system(size: large ? 13 : 12, weight: .semibold, design: .rounded))
+            .font(Mekit.sans(large ? 13 : 12, .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity)
             .padding(.vertical, large ? 10 : 8)
-            .background(primary ? p.acc : p.tint, in: Capsule())
-            .foregroundStyle(primary ? p.onAcc : p.fg)
+            .background(primary ? p.acc : p.tint, in: RoundedRectangle(cornerRadius: Mekit.radiusMedium, style: .continuous))
+            .foregroundStyle(primary ? p.onAcc : p.link)
     }
 }
 
@@ -719,8 +776,8 @@ struct QuickCleanWidget: Widget {
                 .containerBackground(for: .widget) { WidgetBackground() }
         }
         .configurationDisplayName(L("Tek Tık Temizlik", "One-Click Clean"))
-        .description(L("Tek tıkla temizler; uygulama penceresi açılmaz. Görevleri seçmek için widget'a sağ tıklayıp Widget'ı Düzenle'yi seçin.",
-                       "Cleans with one click without opening the app window. Right-click the widget › Edit Widget to choose tasks."))
+        .description(L("Tek tıkla, uygulama penceresi açılmadan temizler. Temizlenecekleri aşağıdan açıp kapatın.",
+                       "Cleans with one click, without opening the app window. Turn on what to clean below."))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -742,6 +799,8 @@ struct TaskPickerWidget: Widget {
 
 @main
 struct FreshMyMacWidgets: WidgetBundle {
+    init() { Mekit.registerFonts() }
+
     var body: some Widget {
         QuickCleanWidget()
         TaskPickerWidget()

@@ -87,9 +87,11 @@ Sources/FreshMyMac/
 ├── Core/                    Temizlik mantığı (arayüzden bağımsız)
 │   ├── TaskCatalog.swift    Akıllı Temizlik görevleri; yenileri buraya eklenir
 │   ├── CleanupEngine.swift  Tarama ve silme
+│   ├── FileTree.swift       Hızlı boyut ölçümü ve tek geçişte silme (fts)
 │   └── …                    Büyük dosyalar, kalıntılar, açılış öğeleri, kabuk, sistem bilgisi
 ├── Shared/                  Hem uygulamada hem widget'ta derlenir
 │   ├── Localization.swift   L("Türkçe", "English") yardımcısı
+│   ├── Mekit.swift          Mekit Lab renkleri, yazı tipleri ve uygulama logosu
 │   └── WidgetStatus.swift   Widget ile paylaşılan dosyalar
 ├── ViewModel/               Uygulama durumu, ayarlar, zamanlayıcı
 └── Views/                   SwiftUI ekranları ve tasarım sistemi (Theme.swift)
@@ -139,4 +141,6 @@ swift scripts/make_promo.swift build/shots docs/images build/stories
 
 ## Lisans
 
-MIT. Ayrıntılar için [LICENSE](LICENSE).
+MIT. Ayrıntılar için [LICENSE](LICENSE). Uygulamadaki Geist ve Geist Mono yazı tipleri [SIL Open Font License 1.1](Resources/Fonts/LICENSE-OFL.txt) ile lisanslıdır.
+
+FreshMyMac by Mekit Lab
